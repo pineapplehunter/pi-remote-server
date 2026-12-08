@@ -12,15 +12,16 @@ These are design/interaction references, not vendored source or new framework de
 
 ## Adaptation for Pi
 
-Keep the existing quiet developer-console palette: light canvas `#f6f8fb`, white surface, ink `#192a40`, muted `#53657b`, boundary `#cbd4df`, blue action `#215d9c`; use the existing dark-theme equivalents. Keep the system typeface and chat layout rather than redesigning the entire application.
+The composer uses the session desk’s shared light and dark colors. A visible border groups the message field, delivery selector and Send action; the keyboard shortcut and delivery help sit just below it.
 
 ```text
 ╭───────────────────────────────────────────────────╮
 │ Ask Pi to investigate, explain, or make a change…  │
 │ A multiline field that grows with your draft      │
 │                                                   │
-│ Ctrl + Enter to send   Enter for a new line  Send ↑│
+│ Send as [Follow-up ▾]                       Send ↑│
 ╰───────────────────────────────────────────────────╯
+  Follow-up waits for the current run…   Ctrl + Enter
 ```
 
 Left-align text. Put the Send action at the bottom right, with an accessible label and 44px minimum touch target. Give the enclosing surface a focus outline. Grow/shrink the field on edits, paste, send and routing-error restoration; cap height to 224px or 30% of viewport so the conversation remains visible. Keep newline input native. Ctrl+Enter uses the existing form submission path; ignore repeat and composition events. Disable Send for blank/offline input but leave the draft editable.

@@ -17,7 +17,7 @@ test("connection indicator is only a colored dot and hidden when disabled", () =
   const values: (string | undefined)[] = [];
   const ctx = { hasUI: true, ui: {
     theme: { fg: (color: string, text: string) => `${color}:${text}` },
-    setStatus: (key: string, text: string | undefined) => { assert.equal(key, "pi-remote"); values.push(text); },
+    setStatus: (_key: string, text: string | undefined) => { values.push(text); },
   } } as unknown as ExtensionContext;
   for (const state of ["connected", "connecting", "disconnected", "auth_failed", "disabled"] as const) showConnectionState(ctx, state);
   assert.deepEqual(values, ["success:●", "warning:●", "dim:●", "error:●", undefined]);

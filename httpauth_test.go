@@ -12,6 +12,12 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+func (s *testStore) ResolveHost(name string) (string, string, error) {
+	if name == "laptop" {
+		return "host", "fingerprint", nil
+	}
+	return "", "", errors.New("unknown host")
+}
 func (s *testStore) Challenge(id, key string) (string, error) {
 	if id == "host" && key == "key" {
 		return "nonce", nil
@@ -33,7 +39,7 @@ func TestAuthRoutes(t *testing.T) {
 		code               int
 		field, value       string
 	}{
-		{"POST", "/agent/challenge", `{"host_id":"host","agent_key":"key"}`, false, 200, "challenge", "nonce"},
+		{"POST", "/agent/challenge", `{"host_name":"laptop","agent_key":"key"}`, false, 200, "challenge", "nonce"},
 		{"POST", "/agent/ticket", `{"host_id":"host","agent_key":"key","challenge":"nonce","signature":"signed"}`, false, 200, "ticket", "synthetic"},
 		{"POST", "/agent/ticket", "{}", true, 404, "", ""}, {"POST", "/agent/challenge", "{}", true, 404, "", ""}, {"GET", "/admin/hosts", "", false, 404, "", ""},
 		{"POST", "/agent/challenge", strings.Repeat(" ", authBodyLimit) + "{}", false, 400, "", ""}, {"GET", "/agent/ws?ticket=synthetic", "", false, 400, "", ""},

@@ -1,9 +1,9 @@
 {
   buildGoModule,
+  bun,
   lib,
   openssh,
   sqlite,
-  tailwindcss_4,
 }:
 buildGoModule {
   pname = "pi-remote-server";
@@ -14,10 +14,13 @@ buildGoModule {
       (lib.fileset.fileFilter (file: file.hasExt "go") ./.)
       ./go.mod
       ./go.sum
+      ./migrations
       ./Makefile
+      ./tsconfig.json
+      ./browser
       ./styles
       ./templates
-      ./public
+      ./public/favicon.svg
     ];
   };
   vendorHash = "sha256-N26KrUL+8PYpgdQ3pIs84N6m66dtiO+OCOjHL/+/Npo=";
@@ -25,8 +28,8 @@ buildGoModule {
   env.CGO_ENABLED = "1";
   tags = [ "libsqlite3" ];
   buildInputs = [ sqlite ];
-  nativeBuildInputs = [ tailwindcss_4 ];
-  preBuild = "make css";
+  nativeBuildInputs = [ bun ];
+  preBuild = "make assets";
   nativeCheckInputs = [ openssh ];
   ldflags = [
     "-s"

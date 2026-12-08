@@ -5,21 +5,32 @@ import (
 	"strings"
 )
 
+type hostPageView struct {
+	Hosts                     []authHost
+	Name, NameError, KeyError string
+}
+
+func (g *Gateway) showHosts(w http.ResponseWriter, status int, page hostPageView) {
+	hosts, err := g.store.Hosts()
+	if err != nil {
+		http.Error(w, "Cannot list hosts", 500)
+		return
+	}
+	page.Hosts = hosts
+	body, err := render("hosts", page)
+	if err != nil {
+		http.Error(w, "Cannot display hosts", 500)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(body))
+}
+
 func (g *Gateway) admin(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case "GET":
-		hosts, err := g.store.Hosts()
-		if err != nil {
-			http.Error(w, "Cannot list hosts", 500)
-			return
-		}
-		body, err := render("hosts", hosts)
-		if err != nil {
-			http.Error(w, "Cannot display hosts", 500)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(body))
+		g.showHosts(w, http.StatusOK, hostPageView{})
 	case "POST":
 		if !originAllowed(r, g.config.PublicOrigin) {
 			http.Error(w, "Forbidden origin", 403)
@@ -32,22 +43,36 @@ func (g *Gateway) admin(w http.ResponseWriter, r *http.Request) {
 		}
 		switch r.PostForm.Get("action") {
 		case "add":
-			name := strings.TrimSpace(r.PostForm.Get("name"))
-			if name == "" || len(name) > 128 {
-				http.Error(w, "Invalid name", 400)
+			page := hostPageView{Name: r.PostForm.Get("name")}
+			name := strings.TrimSpace(page.Name)
+			switch {
+			case name == "":
+				page.NameError = "Enter a host name."
+			case len(name) > 128:
+				page.NameError = "Shorten the host name to at most 128 bytes."
+			}
+			if page.NameError != "" {
+				g.showHosts(w, http.StatusBadRequest, page)
 				return
 			}
 			// OpenSSH .pub files usually end with a user/host comment.
+			const keyError = "Paste one complete ssh-ed25519 public key line from the host’s .pub file."
 			line := strings.TrimSpace(r.PostForm.Get("key"))
 			fields := strings.Fields(line)
 			if len(fields) < 2 || strings.ContainsAny(line, "\r\n") {
-				http.Error(w, "Expected one OpenSSH public key", 400)
+				page.KeyError = keyError
+				g.showHosts(w, http.StatusBadRequest, page)
 				return
 			}
 			if _, err := g.store.AddHost(name, strings.Join(fields[:2], " ")); err != nil {
-				if err == errHostNameTaken {
-					http.Error(w, "An enabled host already uses that name", http.StatusConflict)
-				} else {
+				switch err {
+				case errHostNameTaken:
+					page.NameError = "An enabled host already uses that name. Choose a different name."
+					g.showHosts(w, http.StatusConflict, page)
+				case errAuth:
+					page.KeyError = keyError
+					g.showHosts(w, http.StatusBadRequest, page)
+				default:
 					http.Error(w, "Cannot add host", 400)
 				}
 				return

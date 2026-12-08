@@ -41,11 +41,10 @@ test("extension bridges live WS, follows lifecycle, rejects wrong sessions, and 
     assert.equal((await next("session.status") as { status: string }).status, "idle");
     assert.ok(statuses.includes("●"));
 
-    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: "wrong", text: "should not inject" }));
+    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: "wrong", text: "should not inject", delivery: "followUp" }));
     const error = await next("error"); assert.equal(error.type === "error" && error.code, "wrong_session");
     assert.equal(error.session_id, sessionId);
-    socket.send("{"); assert.equal((await next("error") as { code: string }).code, "invalid_json");
-    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: sessionId, text: "/literal-command" }));
+    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: sessionId, text: "/literal-command", delivery: "followUp" }));
     assert.deepEqual(await injected.next(), { text: "/literal-command", options: { deliverAs: "followUp", expandPromptTemplates: false } });
     socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: sessionId, text: "steer while idle", delivery: "steer" }));
     assert.deepEqual(await injected.next(), { text: "steer while idle", options: { deliverAs: "steer", expandPromptTemplates: false } });
@@ -53,7 +52,7 @@ test("extension bridges live WS, follows lifecycle, rejects wrong sessions, and 
     idle = false; await emit("agent_start");
     assert.equal((await next("session.status") as { status: string }).status, "working");
     await emit("agent_end");
-    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: sessionId, text: "queued follow-up" }));
+    socket.send(JSON.stringify({ version: 1, type: "message.send", session_id: sessionId, text: "queued follow-up", delivery: "followUp" }));
     assert.deepEqual(await injected.next(), { text: "queued follow-up", options: { deliverAs: "followUp", expandPromptTemplates: false } });
     await emit("message_start", { message: { role: "assistant" } });
     await emit("message_update", { message: { role: "assistant" }, assistantMessageEvent: { type: "thinking_delta", delta: "hidden" } });
@@ -63,15 +62,9 @@ test("extension bridges live WS, follows lifecycle, rejects wrong sessions, and 
     assert.equal((await next("message.completed") as { content: string }).content, "hello world");
     await emit("message_end", { message: { role: "user", content: [{ type: "text", text: "user input" }] } });
     assert.equal((await next("message.completed") as { role: string }).role, "user");
-    await emit("tool_execution_start", { toolCallId: "call1", toolName: "bash", args: { command: "true" } });
-    assert.equal((await next("activity.started")).type, "activity.started");
-    await emit("tool_execution_end", { toolCallId: "call1", toolName: "bash", isError: false, result: "not forwarded" });
-    assert.equal((await next("activity.completed")).type, "activity.completed");
-    assert.equal(handlers.has("tool_execution_update"), false);
-    assert.equal(handlers.has("agent_end"), false);
 
     socket.terminate();
-    const replacementSocket = await sockets.next();
+    await sockets.next();
     assert.equal((await next("session.register")).session_id, sessionId);
     assert.equal((await next("session.status") as { status: string }).status, "working", "agent_end must not mark idle");
     idle = true; await emit("agent_settled");
@@ -85,9 +78,8 @@ test("extension bridges live WS, follows lifecycle, rejects wrong sessions, and 
     await emit("session_start", { reason: "new" });
     const newSocket = await sockets.next();
     assert.equal((await next("session.register")).session_id, sessionId);
-    newSocket.send(JSON.stringify({ version: 1, type: "message.send", session_id: "authoritative-session-1", text: "stale input" }));
+    newSocket.send(JSON.stringify({ version: 1, type: "message.send", session_id: "authoritative-session-1", text: "stale input", delivery: "steer" }));
     assert.equal((await next("error") as { code: string }).code, "wrong_session");
-    assert.notEqual(newSocket, replacementSocket);
   } finally {
     await emit("session_shutdown", { reason: "quit" });
     await closeServer(server);

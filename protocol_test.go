@@ -64,7 +64,7 @@ func TestAgentProtocol(t *testing.T) {
 	}
 }
 func TestBrowserProtocol(t *testing.T) {
-	input := Message{"version": 1, "type": "message.send", "registration_id": "r1", "session_id": "s1", "text": "  hello\n"}
+	input := Message{"version": 1, "type": "message.send", "registration_id": "r1", "session_id": "s1", "text": "  hello\n", "delivery": "followUp"}
 	m, err := parseMessage(jsonBytes(input), true, false)
 	if err != nil || m["text"] != input["text"] {
 		t.Fatal("whitespace not preserved", err)
@@ -81,7 +81,7 @@ func TestBrowserProtocol(t *testing.T) {
 			t.Fatal("invalid delivery accepted")
 		}
 	}
-	delete(input, "delivery")
+	input["delivery"] = "followUp"
 	for _, tc := range []struct{ text, code string }{{strings.Repeat("x", maxTextBytes), ""}, {strings.Repeat("é", maxTextBytes/2+1), "text_too_large"}, {" \n", "invalid_message"}, {"\ufeff", "invalid_message"}, {"\u0085", ""}} {
 		input["text"] = tc.text
 		_, err := parseMessage(jsonBytes(input), true, false)
@@ -91,6 +91,7 @@ func TestBrowserProtocol(t *testing.T) {
 	}
 	input["type"] = "session.history"
 	delete(input, "text")
+	delete(input, "delivery")
 	if _, err := parseMessage(jsonBytes(input), true, false); err != nil {
 		t.Fatal(err)
 	}

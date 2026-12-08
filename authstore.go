@@ -65,12 +65,7 @@ func openAuthStore(path string) (*authStore, error) {
 	// Keep :memory: on one connection. BEGIN IMMEDIATE (above) also
 	// serializes consumers that open the same on-disk DB independently.
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS hosts (id TEXT PRIMARY KEY, name TEXT NOT NULL, pubkey TEXT NOT NULL, enabled INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS challenges (nonce TEXT PRIMARY KEY,host TEXT NOT NULL,agent TEXT NOT NULL,expires INTEGER NOT NULL);
- CREATE INDEX IF NOT EXISTS challenges_host ON challenges(host);
- CREATE TABLE IF NOT EXISTS tickets (digest BLOB PRIMARY KEY,host TEXT NOT NULL,agent TEXT NOT NULL,expires INTEGER NOT NULL);
- CREATE INDEX IF NOT EXISTS tickets_expiry ON tickets(expires);`)
-	if err != nil {
+	if err := migrateAuthStore(db); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -101,10 +96,8 @@ func (s *authStore) AddHost(name, key string) (string, error) {
 		return "", errors.New("invalid host name")
 	}
 	id := uuid()
-	// One conditional write serializes competing enrollments, without a
-	// schema migration that could lock out admins with legacy duplicates.
-	r, err := s.db.Exec(`INSERT INTO hosts SELECT ?,?,?,1 WHERE NOT EXISTS
-		(SELECT 1 FROM hosts WHERE name=? AND enabled=1)`, id, name, key, name)
+	r, err := s.db.Exec(`INSERT INTO hosts (id,name,pubkey,enabled) VALUES (?,?,?,1)
+		ON CONFLICT(name) WHERE enabled=1 DO NOTHING`, id, name, key)
 	if err != nil {
 		return "", err
 	}
@@ -179,9 +172,7 @@ func validAuthNonce(s string) bool {
 func ticketDigest(ticket string) []byte { sum := sha256.Sum256([]byte(ticket)); return sum[:] }
 func (s *authStore) ResolveHost(name string) (id, fingerprint string, err error) {
 	var key string
-	// Refuse ambiguous pre-upgrade names instead of picking a key.
-	err = s.db.QueryRow(`SELECT id,pubkey FROM hosts WHERE name=? AND enabled=1
-		GROUP BY name HAVING count(*)=1`, name).Scan(&id, &key)
+	err = s.db.QueryRow(`SELECT id,pubkey FROM hosts WHERE name=? AND enabled=1`, name).Scan(&id, &key)
 	if err != nil {
 		return "", "", err
 	}

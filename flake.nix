@@ -49,7 +49,6 @@
           devShells.default = pkgs.mkShell {
             packages = [
               pkgs.go
-              pkgs.tailwindcss_4
               pkgs.bun
               pkgs.nodejs
               pkgs.openssl

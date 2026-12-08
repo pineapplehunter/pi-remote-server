@@ -249,7 +249,17 @@ test("composer sends the selected delivery mode and restores it with a rejected 
     expect(messages()).toHaveLength(2);
     document.getElementById("detail")!.innerHTML = await selectedSession(session);
     document.dispatchEvent(new window.CustomEvent("htmx:afterSwap", { detail: { target: document.getElementById("detail") } }));
-    expect(document.querySelector<HTMLSelectElement>("#delivery")!.value).toBe("followUp");
-    expect(document.getElementById("delivery-help")!.textContent).toContain("Follow-up waits");
+    expect(document.querySelector<HTMLTextAreaElement>("#text")!.value).toBe("  Change direction\nwithout trimming  ");
+    expect(document.querySelector<HTMLSelectElement>("#delivery")!.value).toBe("steer");
+    expect(messages()).toHaveLength(2); // Restoring a draft must not send it.
+
+    document.querySelector<HTMLFormElement>("#compose")!.requestSubmit();
+    const newer = document.querySelector<HTMLTextAreaElement>("#text")!;
+    newer.value = "Next instruction";
+    ws.receive({ type: "gateway.error", message: "Routing failed", request_id: messages()[2]!.request_id });
+    expect(newer.value).toBe("Next instruction");
+    expect(document.querySelector<HTMLElement>("#rejected-input")!.hidden).toBe(false);
+    expect(document.querySelector<HTMLTextAreaElement>("#rejected-text")!.value).toBe("  Change direction\nwithout trimming  ");
+    expect(messages()).toHaveLength(3);
   } finally { window.close(); }
 });

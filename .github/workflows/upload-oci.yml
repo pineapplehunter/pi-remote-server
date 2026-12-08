@@ -35,7 +35,7 @@ jobs:
       - name: Test and type-check
         run: |
           nix develop --command bash -euo pipefail -c '
-            make css
+            make assets
             go test -race ./...
             go vet ./...
             bun install --frozen-lockfile
@@ -94,7 +94,7 @@ jobs:
             sleep 1
           done
           docker logs pi-remote-smoke
-          curl --fail --silent --show-error "$url/" | grep -q 'Pi remote'
+          curl --fail --silent --show-error "$url/" | grep -F 'Sessions · Pi Remote' > /dev/null
           curl --fail --silent --show-error "$url/favicon.svg" | grep -q '<svg'
           curl --fail --silent --show-error "$url/public/app.js" > /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$url/agent/ws")" = 404

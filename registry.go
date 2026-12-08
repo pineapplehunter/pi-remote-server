@@ -188,10 +188,7 @@ func (r *Registry) browserMessage(socket *Socket, raw []byte, text bool) {
 			socket.send(Message{"version": 1, "type": "session.history", "registration_id": session.RegistrationID, "session_id": session.SessionID, "history": session.history.snapshot()})
 			return
 		default:
-			outgoing := Message{"version": 1, "type": "message.send", "session_id": session.SessionID, "text": m["text"]}
-			if v, ok := m["delivery"]; ok {
-				outgoing["delivery"] = v
-			}
+			outgoing := Message{"version": 1, "type": "message.send", "session_id": session.SessionID, "text": m["text"], "delivery": m["delivery"]}
 			if session.socket.send(outgoing) {
 				return
 			}

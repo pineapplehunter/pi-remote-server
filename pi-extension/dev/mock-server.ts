@@ -61,7 +61,7 @@ input.on("line", (line) => {
   if (line === "/sessions") { console.log([...sessions.keys()].join("\n") || "No connected sessions"); return; }
   if (line === "/drop") { for (const ws of wss.clients) ws.terminate(); return; }
   let message: Record<string, unknown>;
-  try { message = JSON.parse(line); } catch { console.log("[mock] paste a JSON message.send, /sessions, or /drop"); return; }
+  try { message = JSON.parse(line); } catch { console.log("[mock] paste a JSON message.send with delivery steer or followUp, /sessions, or /drop"); return; }
   if (!message || typeof message !== "object") { console.log("[mock] expected JSON object"); return; }
   // Route invalid/wrong-session messages to the sole client too, for validation testing.
   const ws = typeof message.session_id === "string" ? sessions.get(message.session_id) : undefined;
@@ -74,7 +74,7 @@ input.on("line", (line) => {
 server.on("error", () => { console.error("[mock] cannot listen on the requested loopback port"); stop(); process.exitCode = 1; });
 server.listen(port, "127.0.0.1", () => {
   console.log(`[mock] listening on wss://127.0.0.1:${port}/agent/ws`);
-  console.log("[mock] paste JSON to send; /sessions lists IDs; /drop tests reconnect. Ctrl-C exits.");
+  console.log("[mock] paste message.send JSON with delivery steer or followUp; /sessions lists IDs; /drop tests reconnect. Ctrl-C exits.");
 });
 function stop(): void {
   input.close();

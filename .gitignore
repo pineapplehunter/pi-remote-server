@@ -1,5 +1,6 @@
 /.direnv
 /.cache
+/public/app.js
 /public/style.css
 /pi-remote-server
 result*

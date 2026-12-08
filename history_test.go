@@ -53,7 +53,7 @@ func TestStaleSocket(t *testing.T) {
 	r.agents[agent] = true
 	r.register(agent, Message{"session_id": "s1", "pid": float64(1), "cwd": "/", "name": nil})
 	id := r.list()[0].RegistrationID
-	r.browserMessage(browser, envelope(Message{"type": "message.send", "registration_id": id, "text": "test"}), true)
+	r.browserMessage(browser, envelope(Message{"type": "message.send", "registration_id": id, "text": "test", "delivery": "followUp"}), true)
 	reply := string(<-browser.queue)
 	if !strings.Contains(reply, `"code":"session_unavailable"`) || len(r.sessions) != 0 {
 		t.Fatal(reply)

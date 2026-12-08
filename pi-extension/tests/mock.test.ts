@@ -48,8 +48,9 @@ test("development mock authenticates, registers, and routes stdin JSON", { timeo
     await lines.next((line) => line.includes("message.completed"));
     assert.equal(output.includes("private conversation"), false);
     const received = once(socket, "message");
-    child.stdin.write(`${JSON.stringify({ version: 1, type: "message.send", session_id: "mock-session", text: "remote input" })}\n`);
-    const [data] = await received; assert.equal(JSON.parse(data.toString()).text, "remote input");
+    const message = { version: 1, type: "message.send", session_id: "mock-session", text: "remote input", delivery: "steer" };
+    child.stdin.write(`${JSON.stringify(message)}\n`);
+    const [data] = await received; assert.deepEqual(JSON.parse(data.toString()), message);
     child.stdin.write("/drop\n"); await once(socket, "close");
   } finally {
     identity.dispose();

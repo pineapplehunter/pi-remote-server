@@ -1,29 +1,78 @@
-{{define "sessions"}}<h1>Sessions</h1><p class="hint">Running Pi processes. Start new sessions on your host.</p>
-<nav aria-label="Pi sessions">{{range .}}<a class="session-link" href="/?session={{.RegistrationID}}" hx-get="/ui/sessions/{{.RegistrationID}}" hx-target="#detail" hx-swap="innerHTML" data-registration-id="{{.RegistrationID}}">
-<span class="dot {{if .Status}}{{.Status}}{{else}}unknown{{end}}" aria-hidden="true"></span><span><strong>{{.Title}}</strong>
-<small>{{.HostName}} · PID {{.PID}} · {{.StatusText}}</small><small>{{.Cwd}}</small></span></a>{{else}}<p class="empty">No Pi sessions connected. Enable the remote extension on a running Pi process.</p>{{end}}</nav>{{end}}
+{{define "masthead"}}
+<header class="masthead">
+  <a class="skip" href="{{if eq . "hosts"}}#host-workspace{{else}}#app{{end}}">Skip to workspace</a>
+  <a class="brand" href="/" aria-label="Pi Remote home" {{if eq . "sessions"}}hx-get="/ui/empty" hx-target="#detail" hx-push-url="/" hx-sync="#detail:replace"{{end}}><svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#ffb184"/><path d="M6 10h20m-14 0L9 23m13-13-2 9q-1 5 5 4" stroke="#182d41" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pi Remote</span></a>
+  <nav aria-label="Workspace"><a href="/" {{if eq . "sessions"}}aria-current="page" hx-get="/ui/empty" hx-target="#detail" hx-push-url="/" hx-sync="#detail:replace"{{end}}><span class="return-cue"><span aria-hidden="true">← </span><span class="sr-only">Back to </span></span>Sessions</a><a href="/admin/hosts" {{if eq . "hosts"}}aria-current="page"{{end}}>Trusted hosts</a></nav>
+  {{if eq . "sessions"}}<span id="connection" role="status" data-state="snapshot">Snapshot</span>{{end}}
+</header>{{end}}
 
-{{define "empty"}}<div class="welcome"><h2>Pi remote</h2><p>Select a running session to chat.</p><p class="hint">Recent output is buffered while Pi stays connected. Full history stays in Pi.</p></div>{{end}}
+{{define "sessions"}}
+<header class="directory-head"><h1 id="sessions-heading" tabindex="-1">Sessions</h1><span class="count">{{len .}} connected</span></header>
+{{if .}}<p class="directory-note">Open a session to follow its output or send a message.</p>
+<nav class="directory" aria-label="Pi sessions"><div class="directory-columns" aria-hidden="true"><span>Session</span><span>Host / process</span><span>Working directory</span><span>State</span></div>{{range .}}
+  <a class="session-link" id="link-{{.RegistrationID}}" href="/?session={{.RegistrationID}}" hx-get="/ui/sessions/{{.RegistrationID}}" hx-push-url="/?session={{.RegistrationID}}" hx-target="#detail" hx-sync="#detail:replace" data-registration-id="{{.RegistrationID}}">
+    <strong class="session-title">{{.Title}}</strong><span class="session-host">{{.HostName}} <small>PID {{.PID}}</small></span>
+    <code class="session-path">{{.Cwd}}</code><span class="state {{.StatusText}}">{{.StatusText}}</span>
+  </a>{{end}}
+</nav>{{else}}
+<div class="directory-empty"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="4" width="23" height="16" rx="2.5"/><path d="m7 10 3 2-3 2m5 1h5m-6 9h6m-3-4v4"/></svg><h2>No connected sessions</h2><p>Start Pi with the remote extension on a trusted host. Its session will appear here.</p><a href="/admin/hosts">Manage trusted hosts <span aria-hidden="true">→</span></a></div>{{end}}{{end}}
 
-{{define "message"}}<article class="message {{.Role}}{{if .Streaming}} streaming{{end}}" data-order="{{.Order}}"><strong>{{if eq .Role "user"}}You{{else}}Pi{{end}}</strong><div class="message-body">{{.Content}}</div></article>{{end}}
+{{define "empty"}}
+<details class="connection-guide"><summary>How remote sessions work</summary>
+  <figure class="map">
+    <svg class="topology" viewBox="40 8 540 107" fill="none" aria-hidden="true">
+      <defs><pattern id="grid" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx=".9" cy=".9" r=".8" fill="#7991a3" opacity=".38"/></pattern></defs>
+      <rect width="620" height="155" fill="url(#grid)"/>
+      <g stroke="#839eaf" stroke-width="1.6"><path d="M145 63h62l19 17h60m48 0h62l19-17h60"/><path d="M144 85h63l18 17h36m98 0h36l19-17h61" stroke-dasharray="3 5"/></g>
+      <g stroke="#e0ebef" stroke-width="2" fill="#203a50" stroke-linejoin="round" stroke-linecap="round"><rect x="86" y="42" width="49" height="36" rx="4"/><rect x="91" y="47" width="49" height="36" rx="4"/><rect x="96" y="52" width="49" height="36" rx="4"/><path d="m106 62 6 5-6 5m10 1h8" fill="none"/>
+      <rect x="475" y="48" width="51" height="40" rx="4"/><path d="M475 59h51m-44-6h2m3 0h2m-6 15h28m-28 8h16"/></g>
+      <rect x="274" y="34" width="72" height="72" rx="13" stroke="#fbaf80" stroke-dasharray="3 5"/><rect x="283" y="43" width="54" height="54" rx="10" fill="#ffb184"/>
+      <path d="M294 61h32m-24 0-4 23m20-23-3 15q-1 8 8 6" stroke="#182d41" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <g fill="#ffb184"><circle cx="202" cy="63" r="3.5"/><circle cx="419" cy="63" r="3.5"/></g>
+    </svg>
+    <div class="map-nodes" aria-hidden="true"><span>Pi host</span><span>Gateway</span><span>Browser</span></div>
+    <figcaption>Start Pi on a trusted host. The gateway buffers recent output while Pi is connected; the full history stays on the host.</figcaption>
+  </figure>
+</details>{{end}}
 
-{{define "selected"}}<section class="conversation" data-registration-id="{{.Session.RegistrationID}}" data-session-id="{{.Session.SessionID}}" data-sequence="{{.History.Sequence}}">
-<header class="chat-header"><button class="back" hx-get="/ui/empty" hx-target="#detail">‹ Sessions</button><div>
-<h2 id="session-name">{{.Session.Title}}</h2><p class="hint">{{.Session.HostName}} · PID {{.Session.PID}} · <span id="session-status">{{.Session.StatusText}}</span></p></div>
-<button id="toggle-tools" class="tool-toggle" type="button" aria-pressed="true" aria-controls="messages" title="Hide tool calls"><span class="toggle-indicator" aria-hidden="true"></span>Tool calls</button></header>
-<div class="feed"><p id="history-info" class="hint">{{if .History.Truncated}}Recent buffered output; older entries or long text have been trimmed.{{else}}Recent output captured while this Pi connection stays online. No earlier Pi history is loaded.{{end}}</p>
-<div id="messages" role="log" aria-label="Conversation and activity">{{range .Items}}{{if eq .Kind "message"}}{{template "message" .}}{{else if eq .Kind "notice"}}<article class="notice" data-order="{{.Order}}"><strong>Pi: {{.Code}}</strong><p>{{.Content}}</p></article>{{else}}<div class="activity {{.Status}}" data-order="{{.Order}}" data-call-id="{{.ToolCallID}}" data-summary="{{.Summary}}">{{.Summary}} — {{.Status}}</div>{{end}}{{end}}</div></div>
-<p id="chat-error" class="error" role="alert"></p>
-<form id="compose"><div class="composer-surface"><label class="sr-only" for="text">Message Pi</label>
-<textarea id="text" name="text" rows="2" placeholder="Ask Pi to investigate, explain, or make a change…" aria-describedby="compose-hint" required></textarea>
-<div class="composer-toolbar"><label class="delivery-choice" for="delivery">Send as <select id="delivery" name="delivery" aria-describedby="delivery-help"><option value="followUp">Follow-up</option><option value="steer">Steer</option></select></label>
-<button class="send-button" type="submit" aria-label="Send message" aria-keyshortcuts="Control+Enter" disabled>Send<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button></div>
-<p id="compose-hint" class="composer-hint"><span><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send</span> <span>Enter for a new line</span></p></div></form>
-<p class="hint delivery"><span id="delivery-help">Follow-up waits for the current run to finish.</span> Input is literal text. No delivery guarantee; do not automatically retry.</p></section>{{end}}
+{{define "message"}}<article class="message {{.Role}}{{if .Streaming}} streaming{{end}}" data-order="{{.Order}}"><strong>{{if eq .Role "user"}}User{{else}}Pi{{end}}</strong><div class="message-body">{{.Content}}</div></article>{{end}}
 
-{{define "page"}}<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{{define "selected"}}
+<section class="conversation" data-registration-id="{{.Session.RegistrationID}}" data-session-id="{{.Session.SessionID}}" data-sequence="{{.History.Sequence}}">
+  <header class="chat-header">
+    <div class="chat-identity"><h2 id="session-name" tabindex="-1">{{.Session.Title}}</h2><p class="chat-meta">{{.Session.HostName}} · PID {{.Session.PID}} · <span id="session-status">{{.Session.StatusText}}</span></p></div>
+    <button id="toggle-tools" type="button" aria-pressed="true" aria-controls="messages" title="Hide tool calls"><span class="switch" aria-hidden="true"></span>Tool calls</button>
+  </header>
+  <div class="feed" tabindex="0" role="region" aria-label="Conversation history">
+    <p id="history-info">{{if .History.Truncated}}Recent output only. Older entries or long messages were trimmed.{{else}}Recent output from this connection.{{end}}</p>
+    <div id="messages" role="log" aria-live="off" aria-label="Conversation and activity">{{range .Items}}{{if eq .Kind "message"}}{{template "message" .}}{{else if eq .Kind "notice"}}<article class="notice" data-order="{{.Order}}"><strong>Pi: {{.Code}}</strong><p>{{.Content}}</p></article>{{else}}<div class="activity {{.Status}}" data-order="{{.Order}}" data-call-id="{{.ToolCallID}}" data-summary="{{.Summary}}"><span class="tool-summary">{{.Summary}}</span> <span class="tool-state">{{.Status}}</span></div>{{end}}{{end}}</div>
+    <p class="thread-empty">No output yet. Send a message to start the conversation.</p>
+  </div>
+  <div class="compose-area">
+    <p class="sr-only" id="transcript-status" role="status"></p>
+    <p id="send-status" role="status"></p><p id="chat-error" role="alert"></p>
+    <details id="rejected-input" hidden><summary>Recover rejected message</summary><label for="rejected-text">Unsent text · <span id="rejected-mode"></span></label><textarea id="rejected-text" rows="2" readonly></textarea><button type="button" id="dismiss-rejected">Dismiss saved text</button></details>
+    <form id="compose"><div class="composer-surface"><label class="sr-only" for="text">Message Pi</label>
+      <textarea id="text" name="text" rows="2" placeholder="Message this session…" aria-describedby="compose-hint" required></textarea>
+      <div class="composer-toolbar"><label class="delivery-choice" for="delivery"><span>Send as</span><select id="delivery" name="delivery" aria-describedby="delivery-help"><option value="followUp">Follow-up</option><option value="steer">Steer</option></select></label>
+        <button class="send-button" type="submit" aria-label="Send message" aria-keyshortcuts="Control+Enter" disabled>Send <svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16V4m-5 5 5-5 5 5"/></svg></button></div>
+    </div><p class="composer-foot"><span id="delivery-help">Follow-up waits for the current run to finish.</span><span id="compose-hint"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send</span></p></form>
+  </div>
+</section>{{end}}
+
+{{define "page"}}<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false,"historyCacheSize":0}'>
-<title>Pi remote</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public/style.css"><script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous" defer></script><script src="https://cdn.jsdelivr.net/npm/marked@18.2.1/lib/marked.umd.js" integrity="sha384-eGsnYqMR1DwKM8Hap0jzlzZulA9iLneQ1yxDuryiYhQd2xn7qVXF+6yXoP7plj95" crossorigin="anonymous" defer></script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js" integrity="sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc" crossorigin="anonymous" defer></script><script src="/public/app.js" defer></script>
-</head><body><div class="connection-bar"><strong>Pi remote</strong><nav class="flex items-center gap-4" aria-label="Workspace"><span aria-current="page">Sessions</span><a href="/admin/hosts">Trusted hosts</a></nav><span id="connection" role="status">Connecting…</span></div>
-<main id="app"><aside id="sessions" hx-get="/ui/sessions" hx-trigger="sessions-changed" hx-swap="innerHTML" hx-sync="this:replace">{{template "sessions" .Sessions}}</aside>
-<div id="detail">{{if .Selected}}{{template "selected" .Selected}}{{else}}{{template "empty"}}{{end}}</div></main><noscript>Enable JavaScript for live chat.</noscript></body></html>{{end}}
+<title>Sessions · Pi Remote</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/public/style.css">
+<script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha384-2OatzQy1H+Zd/IIrjr1TcuDGqLXeHhbooAyJY1KdQMKnr4LZ22k31GBLdYKHmVjg" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@18.2.1/lib/marked.umd.js" integrity="sha384-eGsnYqMR1DwKM8Hap0jzlzZulA9iLneQ1yxDuryiYhQd2xn7qVXF+6yXoP7plj95" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js" integrity="sha384-DOUwTXbuiiQxlONuue5N42674XXDfjIJ/LTPtJMZ2ZV1Ir4NRQ3OnM/yM505YQAc" crossorigin="anonymous" defer></script>
+<script src="/public/app.js" defer></script></head>
+<body class="desk-page" hx-history="false">{{template "masthead" "sessions"}}
+<p id="gateway-note" role="status"></p>
+<div class="navigation-note"><span id="navigation-status" role="status"></span><button type="button" id="retry-view" hx-sync="#detail:replace" hidden>Retry view</button></div>
+<main id="app" tabindex="-1" {{if .Selected}}class="chat-open"{{end}}>
+  <section id="sessions" aria-labelledby="sessions-heading" hx-get="/ui/sessions" hx-trigger="sessions-changed" hx-swap="innerHTML" hx-sync="this:replace">{{template "sessions" .Sessions}}</section>
+  <div id="detail" hx-history-elt>{{if .Selected}}{{template "selected" .Selected}}{{else}}{{template "empty"}}{{end}}</div>
+</main><noscript>Enable JavaScript for live chat.</noscript></body></html>{{end}}

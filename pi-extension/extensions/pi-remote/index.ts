@@ -112,8 +112,6 @@ export default function remoteExtension(pi: ExtensionAPI): void {
   });
   pi.on("message_end", (event) => {
     if (!active?.connection) return;
-    if (event.message.role === "assistant") {
-    }
     const message = completed(event, active.id);
     if (message) send(message);
     const limit = usageLimit(event, active.id);

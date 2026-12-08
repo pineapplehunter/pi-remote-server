@@ -1,17 +1,86 @@
-{{define "hosts"}}<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Trusted hosts · Pi Remote</title><link rel="stylesheet" href="/public/style.css"><link rel="icon" href="/favicon.svg"></head>
-<body class="host-page"><header class="connection-bar"><strong>Pi remote</strong><nav class="flex items-center gap-4" aria-label="Workspace"><a href="/">Sessions</a><span aria-current="page">Trusted hosts</span></nav></header>
-<main class="host-workspace"><h1>Trusted hosts</h1><p class="host-intro">Choose which computers can connect their Pi sessions to this gateway. Enroll each computer once; its subagents use the same enrollment.</p>
-<div class="mt-8 grid items-start gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"><section aria-labelledby="registered"><h2 id="registered">Registered hosts <span class="text-sm text-[var(--muted)] tabular-nums">{{len .}}</span></h2>
-{{if .}}<ul class="host-list m-0 list-none p-0">{{range .}}<li><div class="mb-2 flex flex-wrap justify-between gap-2"><strong>{{.Name}}</strong><span class="host-state{{if .Enabled}} enabled{{end}}">{{if .Enabled}}Enabled{{else}}Disabled{{end}}</span></div>
-<p class="hint">Host ID<br><code>{{.ID}}</code></p>
-{{if .Enabled}}<details><summary>Disable access<span class="sr-only"> for {{.Name}}</span></summary>
-<form method="post" action="/admin/hosts" aria-label="Disable {{.Name}}"><input type="hidden" name="id" value="{{.ID}}"><p>This disconnects all sessions on this host and blocks new ones. To restore access, enroll the host again.</p><button type="submit" name="action" value="disable">Disable host</button></form></details>{{end}}
-<details><summary>Delete host<span class="sr-only"> {{.Name}}</span></summary>
-<form method="post" action="/admin/hosts" aria-label="Delete {{.Name}}"><input type="hidden" name="id" value="{{.ID}}"><p>Permanently remove {{.Name}} and disconnect its sessions? It must be enrolled again to connect.</p><button type="submit" name="action" value="delete">Confirm deletion</button></form></details></li>{{end}}</ul>
-{{else}}<p class="host-empty">No hosts registered. Add a public key to allow the first computer to connect.</p>{{end}}</section>
-<section class="host-enroll" aria-labelledby="add-host"><h2 id="add-host">Enroll a host</h2><form action="/admin/hosts" method="post" aria-labelledby="add-host">
-<label for="host-name">Host name</label><input id="host-name" name="name" required maxlength="128" aria-describedby="name-help"><p class="hint" id="name-help">Use a name you’ll recognize, such as “Build laptop”.</p>
-<label for="host-key">SSH public key</label><textarea id="host-key" name="key" required rows="3" spellcheck="false" autocorrect="off" autocapitalize="none" aria-describedby="key-help"></textarea><p class="hint" id="key-help">Paste the line starting with <code>ssh-ed25519</code> from the host’s <code>.pub</code> file. Never paste a private key.</p>
-<button type="submit" name="action" value="add">Enroll host</button></form></section></div>
-</main></body></html>{{end}}
+{{define "hosts"}}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trusted hosts · Pi Remote</title>
+  <link rel="stylesheet" href="/public/style.css">
+  <link rel="icon" href="/favicon.svg">
+</head>
+<body class="host-page">
+  {{template "masthead" "hosts"}}
+  <main id="host-workspace" class="host-workspace" tabindex="-1">
+    <div class="host-page-heading">
+      <h1>Trusted hosts</h1>
+      <p>Control which computers can connect Pi sessions to this gateway. Enroll each computer once; its subagents share the same enrollment.</p>
+      <a class="jump-enroll" href="#host-name">Enroll a host</a>
+    </div>
+
+    <div class="host-layout">
+      <section class="host-directory" aria-labelledby="registered">
+        <div class="host-directory-heading">
+          <h2 id="registered">Registered hosts</h2>
+          <p class="host-count">{{len .Hosts}} {{if eq (len .Hosts) 1}}host{{else}}hosts{{end}}</p>
+        </div>
+        {{if .Hosts}}
+        <ul class="host-list" role="list">
+          {{range .Hosts}}
+          <li class="host-entry">
+            <div class="host-entry-heading">
+              <h3>{{.Name}}</h3>
+              <span class="host-status{{if .Enabled}} host-status-enabled{{end}}">{{if .Enabled}}Enabled{{else}}Disabled{{end}}</span>
+            </div>
+            <p class="host-identifier"><span>Host ID</span> <code>{{.ID}}</code></p>
+            <div class="host-actions">
+              {{if .Enabled}}
+              <details class="host-action">
+                <summary>Disable access<span class="sr-only"> for {{.Name}}</span></summary>
+                <form class="host-confirm" method="post" action="/admin/hosts" aria-label="Disable {{.Name}}">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <p id="host-disable-{{.ID}}">Disconnect all sessions on <strong>{{.Name}}</strong> and block new connections. Enroll the host again to restore access.</p>
+                  <button class="host-button host-button-danger" type="submit" name="action" value="disable" aria-describedby="host-disable-{{.ID}}">Disable host</button>
+                </form>
+              </details>
+              {{end}}
+              <details class="host-action">
+                <summary>Delete host<span class="sr-only"> {{.Name}}</span></summary>
+                <form class="host-confirm" method="post" action="/admin/hosts" aria-label="Delete {{.Name}}">
+                  <input type="hidden" name="id" value="{{.ID}}">
+                  <p id="host-delete-{{.ID}}">Permanently remove <strong>{{.Name}}</strong> and disconnect its sessions. The host must be enrolled again to connect.</p>
+                  <button class="host-button host-button-danger" type="submit" name="action" value="delete" aria-describedby="host-delete-{{.ID}}">Confirm deletion</button>
+                </form>
+              </details>
+            </div>
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <p class="host-empty">No hosts registered. Add an SSH public key to allow the first computer to connect.</p>
+        {{end}}
+      </section>
+
+      <section class="host-enroll" aria-labelledby="add-host">
+        <h2 id="add-host">Enroll a host</h2>
+        <p class="host-enroll-intro">Both fields are required.</p>
+        <form action="/admin/hosts" method="post" aria-labelledby="add-host">
+          <div class="host-field">
+            <label for="host-name">Host name</label>
+            <input type="text" id="host-name" name="name" value="{{.Name}}" required maxlength="128" aria-describedby="{{if .NameError}}name-error {{end}}name-help"{{if .NameError}} aria-invalid="true" autofocus{{end}}>
+            {{if .NameError}}<p class="host-field-error" id="name-error">{{.NameError}}</p>{{end}}
+            <p id="name-help">Use the same name in the host’s Pi Remote setup. Enabled hosts must have unique names.</p>
+          </div>
+          <div class="host-field">
+            <label for="host-key">SSH public key</label>
+            <textarea id="host-key" name="key" required rows="3" spellcheck="false" autocorrect="off" autocapitalize="none" aria-describedby="{{if .KeyError}}key-error {{end}}key-help"{{if .KeyError}} aria-invalid="true" autofocus{{end}}></textarea>
+            {{if .KeyError}}<p class="host-field-error" id="key-error">{{.KeyError}}</p>{{end}}
+            <p id="key-help">Paste one line starting with <code>ssh-ed25519</code> from the host’s <code>.pub</code> file. <strong>Never paste a private key.</strong>{{if .NameError}} Paste the key again before resubmitting.{{end}}</p>
+          </div>
+          <button class="host-button host-button-add" type="submit" name="action" value="add">Enroll host</button>
+        </form>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
+{{end}}

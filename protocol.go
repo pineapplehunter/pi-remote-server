@@ -122,10 +122,7 @@ func parseMessage(raw []byte, textFrame, agent bool) (Message, *ProtocolError) {
 		}
 		if typ == "message.send" {
 			fields = append(fields, "text", "delivery")
-			valid = valid && isString(data, "text") && trimSpace(stringValue(data, "text")) != ""
-			if _, ok := data["delivery"]; ok {
-				valid = valid && oneOf(stringValue(data, "delivery"), "steer", "followUp")
-			}
+			valid = valid && isString(data, "text") && trimSpace(stringValue(data, "text")) != "" && oneOf(stringValue(data, "delivery"), "steer", "followUp")
 		}
 	}
 	if !valid {

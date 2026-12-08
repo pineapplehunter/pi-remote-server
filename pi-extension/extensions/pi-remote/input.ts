@@ -12,7 +12,7 @@ export class RemoteInput {
     private readonly onError: (error: ProtocolError) => void,
   ) {}
 
-  receive(text: string, busy: boolean, delivery: DeliveryMode = "followUp"): void {
+  receive(text: string, busy: boolean, delivery: DeliveryMode): void {
     // Between agent_end and agent_settled, Pi can be recovering/compacting rather than
     // streaming. Its user-message API cannot queue during compaction: defer to the
     // next actual stream or settlement instead of interrupting recovery or losing input.

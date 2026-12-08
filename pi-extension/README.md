@@ -42,7 +42,7 @@ Then obtain the package in a scope with `inputs` and `pkgs`:
 remotePackage = inputs.pi-remote-server.packages.${pkgs.stdenv.hostPlatform.system}.pi-extension;
 ```
 
-Add `"${remotePackage}"` to your existing managed Pi package list for `pi`/`pi-work`, replacing the old remote package entry. Apply your normal NixOS/Home Manager configuration, then restart Pi or run `/reload`. Use the **built package output**, not the raw `pi-extension/` source directory in the read-only Nix store: the output includes `node_modules/ws`.
+Add `"${remotePackage}"` to your Pi package list. Apply your normal NixOS/Home Manager configuration, then restart Pi or run `/reload`. Use the **built package output**, not the raw `pi-extension/` source directory in the read-only Nix store: the output includes `node_modules/ws`.
 
 Install `ssh-keygen` and the filtered `pi-remote-request-ticket` helper in the agent environment. The host-side ticket service is installed separately and keeps the enrolled host signing key outside Pi.
 
@@ -86,7 +86,7 @@ Treat the server as trusted: remote input becomes normal agent input and can cau
 
 Failed assistant `message_end` events with explicit exhausted usage/quota wording or codes emit `error` with `code: "usage_limit_reached"`. Detail is clipped to 500 characters, and repeated failures in one agent run produce only one notice. The gateway broadcasts and buffers the notice in the unified conversation stream.
 
-Bare HTTP 429 / throughput rate limits, unrelated errors and successful text are not treated as exhausted usage. No account quota polling, automatic resend or predicted reset time is provided. Detection relies on provider-reported error text; unfamiliar wording may need an update. Upgrade the gateway together with this extension: older gateways reject the additional v1 error code. The gateway now derives host identity from the authenticated connection rather than the registration payload.
+Bare HTTP 429 / throughput rate limits, unrelated errors and successful text are not treated as exhausted usage. No account quota polling, automatic resend or predicted reset time is provided. Detection relies on provider-reported error text; unfamiliar wording may need an update.
 
 ## Development TLS mock
 
@@ -97,7 +97,11 @@ npm run mock -- --port 8765 --key test-server-key.pem --cert test-server.pem \
   --ticket ticket.txt --pub agent.pub
 ```
 
-Use private fixture files and a server certificate trusted by the test Node process with an IP SAN for `127.0.0.1`. Restart the mock with a new fixture for a new connection. The mock accepts `/sessions`, `/drop`, and JSON `message.send` input.
+Use private fixture files and a server certificate trusted by the test Node process with an IP SAN for `127.0.0.1`. Restart the mock with a new fixture for a new connection. The mock accepts `/sessions`, `/drop`, and JSON `message.send` input. Use an active session ID and specify `delivery` explicitly:
+
+```json
+{"version":1,"type":"message.send","session_id":"s1","text":"Run the tests","delivery":"followUp"}
+```
 
 ## Automated verification
 
@@ -109,7 +113,7 @@ npm run typecheck
 npm test
 ```
 
-Tests cover JSON/schema/session/UTF-8 limits, config file permissions, activity translation, ticket and SSHSIG authentication, reconnect/backoff/reset, authentication failures, timer cleanup, lifecycle replacement, and idle/busy remote input. A real Pi SDK integration loads the extension through Pi's loader and executes a synthetic model plus the real bash tool, without provider network requests or user credentials.
+Tests cover wire validation and UTF-8 limits, WSS endpoint validation, activity translation, ticket and SSHSIG authentication, authentication failures, reconnection with a fresh key, disconnect on stop, lifecycle replacement, and idle/busy remote input. A real Pi SDK integration loads the extension through Pi's loader and executes a synthetic model plus the real bash tool, without provider network requests or user credentials.
 
 Repository evaluation:
 
@@ -120,7 +124,7 @@ nix flake check --no-build --all-systems
 
 ## Pi API details and limitations
 
-Tested against Pi **1.6.0**. Runtime imports are the current `@earendil-works/*` names, not old aliases.
+Tested against Pi **1.6.0**.
 
 - The factory only registers handlers/commands. Configuration reads and socket startup happen asynchronously from `session_start`.
 - IDs/cwd/name come from `ctx.sessionManager`; names update through `session_info_changed`.
@@ -128,7 +132,7 @@ Tested against Pi **1.6.0**. Runtime imports are the current `@earendil-works/*`
 - `agent_start`/`agent_settled` define working/idle; `agent_end` is deliberately not used to declare idle. Recovery-gap deferral keeps the chosen delivery mode per item, drains in order, and clears on config changes/session replacement.
 - Streaming uses `assistantMessageEvent.type === "text_delta"` and its incremental `delta`.
 - Tool events use `toolCallId`, `toolName`, `args`, and `isError`; results/updates are excluded.
-- `pi.sendUserMessage` triggers a normal user turn when idle and supports `deliverAs: "steer"` or `"followUp"` while streaming. The optional server-to-agent `delivery` selection defaults to `followUp`; steering uses Pi's normal semantics and is not an abort request or immediate-response guarantee. Expansion is explicitly disabled.
+- `pi.sendUserMessage` triggers a normal user turn when idle and supports `deliverAs: "steer"` or `"followUp"` while streaming. Every `message.send` frame must explicitly specify `delivery: "steer" | "followUp"`; steering uses Pi's normal semantics and is not an abort request or immediate-response guarantee. Expansion is explicitly disabled.
 - The extension API returns **void**, not an acceptance promise. Pi handles asynchronous input/provider errors; there is no application ACK. Inputs arriving during automatic retry/compaction gaps are held with their delivery selection in a bounded session-local memory queue (32 messages / 1 MiB) until Pi streams again or settles, then delivered through the selected mode. That queue is cleared on config changes/session replacement and is not an offline event buffer. Pi can still reject idle input during a manually invoked compaction. The server must not infer successful acceptance merely from a WebSocket write; no external retry queue is added.
 - Some other extensions can transform/block input or finalized messages. This extension observes messages at its handler order and does not override those extensions.
 - SDK hosts must emit `session_shutdown` before disposing their session if they want extension cleanup. Pi's CLI/reload/session runtime already emits it.

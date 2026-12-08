@@ -21,9 +21,9 @@
   },
   "scripts": {
     "build": "make build",
-    "start": "make css && go run .",
+    "start": "make assets && go run .",
     "test": "make test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --project browser/tsconfig.json && tsc --project tsconfig.json"
   },
   "dependencies": {
     "ws": "8.23.0"

@@ -35,7 +35,8 @@ describe("real Go HTTP / WebSocket gateway", () => {
       expect(detail).toContain(`data-registration-id="${id}"`);
       expect(detail).not.toContain("<img");
       for (const html of [list, detail]) {
-        expect(html).toContain("laptop · PID");
+        expect(html).toContain("laptop");
+        expect(html).toContain("PID 123");
         expect(html).not.toContain(h.hostID("laptop")!);
       }
       expect(await (await fetch(`${h.base}/?session=${id}`)).text()).toContain('id="compose"');
@@ -68,8 +69,8 @@ describe("real Go HTTP / WebSocket gateway", () => {
       const r3 = third.registration_id;
       expect(new Set([r1, r2, r3]).size).toBe(3);
       expect((await h.sessions()).filter(s => s.host_id === h.hostID("laptop"))).toHaveLength(2);
-      b.send({ version: 1, type: "message.send", registration_id: r2, session_id: "s1", text: "  hello\n", request_id: "request1" });
-      expect(await a2.take("message.send")).toEqual({ version: 1, type: "message.send", session_id: "s1", text: "  hello\n" });
+      b.send({ version: 1, type: "message.send", registration_id: r2, session_id: "s1", text: "  hello\n", delivery: "followUp", request_id: "request1" });
+      expect(await a2.take("message.send")).toEqual({ version: 1, type: "message.send", session_id: "s1", text: "  hello\n", delivery: "followUp" });
       expect(a1.events).toHaveLength(0); expect(a3.events).toHaveLength(0);
       for (const delivery of ["steer", "followUp"]) {
         b.send({ version: 1, type: "message.send", registration_id: r2, session_id: "s1", text: "chosen mode", delivery });
@@ -88,13 +89,13 @@ describe("real Go HTTP / WebSocket gateway", () => {
       expect((await b.take("activity.completed")).activity.is_error).toBe(false);
       a2.send(event("error", { code: "injection_failed", message: "Could not inject." }));
       expect((await b.take("error")).code).toBe("injection_failed");
-      b.send({ version: 1, type: "message.send", registration_id: r1, session_id: "wrong", text: "bad" });
+      b.send({ version: 1, type: "message.send", registration_id: r1, session_id: "wrong", text: "bad", delivery: "steer" });
       expect((await b.take("gateway.error")).code).toBe("wrong_session");
-      b.send({ version: 1, type: "message.send", registration_id: "gone", session_id: "s1", text: "bad", request_id: "request2" });
+      b.send({ version: 1, type: "message.send", registration_id: "gone", session_id: "s1", text: "bad", delivery: "followUp", request_id: "request2" });
       expect(await b.take("gateway.error")).toMatchObject({ code: "unknown_session", request_id: "request2" });
       b.send("{"); expect((await b.take("gateway.error")).code).toBe("invalid_json");
       // Invalid browser messages do not disconnect Pi or poison routing.
-      b.send({ version: 1, type: "message.send", registration_id: r3, session_id: "s1", text: "still works" });
+      b.send({ version: 1, type: "message.send", registration_id: r3, session_id: "s1", text: "still works", delivery: "followUp" });
       expect((await a3.take("message.send")).text).toBe("still works");
     } finally { h.stop(); }
   });
@@ -108,7 +109,7 @@ describe("real Go HTTP / WebSocket gateway", () => {
       a.socket.close(); await a.closed;
       expect((await b.take("session.removed")).registration_id).toBe(oldId);
       expect((await h.sessions()).some(s => s.registration_id === otherId)).toBe(true);
-      b.send({ version: 1, type: "message.send", registration_id: oldId, session_id: "s1", text: "gone" });
+      b.send({ version: 1, type: "message.send", registration_id: oldId, session_id: "s1", text: "gone", delivery: "followUp" });
       expect((await b.take("gateway.error")).code).toBe("unknown_session");
       const reconnected = await h.agent(); register(reconnected);
       const newId = (await b.take("session.added")).session.registration_id;

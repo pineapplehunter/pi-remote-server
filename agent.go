@@ -80,51 +80,46 @@ func (g *Gateway) agentHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := http.MaxBytesReader(w, r.Body, authBodyLimit)
-	var req struct {
-		HostName  string `json:"host_name"`
-		HostID    string `json:"host_id"`
-		AgentKey  string `json:"agent_key"`
-		Challenge string `json:"challenge"`
-		Signature string `json:"signature"`
-	}
-	if !decodeAuthJSON(body, &req) || req.AgentKey == "" {
-		http.Error(w, "Invalid request", 400)
-		return
-	}
-	var result string
-	var err error
-	response := Message{}
-	var key string
+	var response Message
 	if path == "/agent/challenge" {
-		if req.Challenge != "" || req.Signature != "" || (req.HostName == "") == (req.HostID == "") {
+		var req struct {
+			HostName string `json:"host_name"`
+			AgentKey string `json:"agent_key"`
+		}
+		if !decodeAuthJSON(body, &req) || req.HostName == "" || req.AgentKey == "" {
 			http.Error(w, "Invalid request", 400)
 			return
 		}
-		if req.HostName != "" {
-			var fingerprint string
-			req.HostID, fingerprint, err = g.store.ResolveHost(req.HostName)
-			if err != nil {
-				http.Error(w, "Authorization failed", 403)
-				return
-			}
-			response["host_id"], response["fingerprint"] = req.HostID, fingerprint
+		id, fingerprint, err := g.store.ResolveHost(req.HostName)
+		if err != nil {
+			http.Error(w, "Authorization failed", 403)
+			return
 		}
-		key = "challenge"
-		result, err = g.store.Challenge(req.HostID, req.AgentKey)
+		nonce, err := g.store.Challenge(id, req.AgentKey)
+		if err != nil {
+			http.Error(w, "Authorization failed", 403)
+			return
+		}
+		response = Message{"challenge": nonce, "host_id": id, "fingerprint": fingerprint}
 	} else {
-		if req.HostID == "" || req.HostName != "" || req.Challenge == "" || req.Signature == "" {
+		var req struct {
+			HostID    string `json:"host_id"`
+			AgentKey  string `json:"agent_key"`
+			Challenge string `json:"challenge"`
+			Signature string `json:"signature"`
+		}
+		if !decodeAuthJSON(body, &req) || req.HostID == "" || req.AgentKey == "" || req.Challenge == "" || req.Signature == "" {
 			http.Error(w, "Missing proof", 400)
 			return
 		}
-		key = "ticket"
-		result, err = g.store.Ticket(req.HostID, req.AgentKey, req.Challenge, req.Signature)
-	}
-	if err != nil {
-		http.Error(w, "Authorization failed", 403)
-		return
+		ticket, err := g.store.Ticket(req.HostID, req.AgentKey, req.Challenge, req.Signature)
+		if err != nil {
+			http.Error(w, "Authorization failed", 403)
+			return
+		}
+		response = Message{"ticket": ticket}
 	}
 	w.Header().Set("Content-Type", "application/json")
-	response[key] = result
 	_ = json.NewEncoder(w).Encode(response)
 }
 

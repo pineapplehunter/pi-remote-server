@@ -21,6 +21,10 @@ func run() error {
 	}
 	store, err := openAuthStore(config.DBPath)
 	if err != nil {
+		var issue migrationIssue
+		if errors.As(err, &issue) {
+			return errors.New("Cannot migrate host authorization database: " + issue.Error())
+		}
 		return errors.New("Cannot open host authorization database.")
 	}
 	defer store.Close()
